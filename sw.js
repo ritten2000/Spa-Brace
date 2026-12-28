@@ -2,8 +2,8 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "28d0784024db";
-const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-BWvYKu25.js","assets/index-D4oe6kTY.css","audio/engine.mp3","boards/art.webp","boards/decals.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb"];
+const VERSION = "33de322378e3";
+const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-C75B7Ie9.css","assets/index-Cv_I_dKZ.js","audio/engine.mp3","boards/art.webp","boards/decals.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
@@ -24,7 +24,8 @@ self.addEventListener('activate', (event) => {
 
 async function networkFirst(request, fallback) {
   const cache = await caches.open(CACHE);
-  const network = fetch(request);
+  // Ask the server itself: the browser may otherwise hand out its own copy for minutes after an update.
+  const network = request.mode === 'navigate' ? fetch(request.url, { cache: 'no-cache' }) : fetch(request);
   const copy = async () => (await cache.match(fallback, ANY)) ?? network;
   const late = new Promise((resolve) => setTimeout(resolve, PATIENCE));
   try {
