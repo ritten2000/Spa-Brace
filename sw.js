@@ -2,8 +2,8 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "588658fb2906";
-const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-B8pTK-K0.js","assets/index-C75B7Ie9.css","audio/engine.mp3","boards/art.webp","boards/decals.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "0808a0e9fe7c";
+const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-C75B7Ie9.css","assets/index-yAUr1FmT.js","audio/engine.mp3","boards/art.webp","boards/decals.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
