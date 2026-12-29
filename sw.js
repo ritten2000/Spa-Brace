@@ -2,8 +2,8 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "7d69def49eaa";
-const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-BqkQPRq8.css","assets/index-D6wXcYvk.js","audio/engine.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "1ac9826be45e";
+const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-BXrM7WUV.js","assets/index-DZVHzCJM.css","audio/engine.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
