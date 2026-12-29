@@ -2,8 +2,8 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "b6a77e1a45bd";
-const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-CVVQwo0n.js","assets/index-DZVHzCJM.css","audio/engine.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "f2a0a43646f8";
+const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-CAmY7pt_.js","assets/kart-BvBx-BuI.js","assets/kart-Cq1Y65Bn.css","assets/style-CMz6n6OQ.js","assets/style-_sDxbMgQ.css","audio/engine.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","kart.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
-  if (request.mode === 'navigate') event.respondWith(networkFirst(request, 'index.html'));
+  if (request.mode === 'navigate') event.respondWith(networkFirst(request, url.pathname.endsWith('/kart.html') ? 'kart.html' : 'index.html'));
   // Names in assets/ hold a hash of the content, so a copy is never out of date.
   else if (url.pathname.includes('/assets/')) event.respondWith(caches.match(request, ANY).then((hit) => hit ?? fetch(request)));
   else event.respondWith(networkFirst(request, request));
