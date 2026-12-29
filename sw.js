@@ -2,8 +2,8 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "207140588a15";
-const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-CYDOr4kf.js","assets/kart-BYGOO4CN.css","assets/kart-UEEX2F09.js","assets/style-BUsyVUey.js","assets/style-_sDxbMgQ.css","audio/engine.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","kart.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "464d1bbe6ee5";
+const FILES = ["assets/engineWorklet-CuJLegug.js","assets/index-CBMs7Htm.js","assets/kart-BYGOO4CN.css","assets/kart-BbQZYNqP.js","assets/style-BK_5-I30.js","assets/style-_sDxbMgQ.css","audio/engine.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","kart.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
