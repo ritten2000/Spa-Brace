@@ -2,8 +2,10 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "a1a2aa839fac";
-const FILES = ["assets/ContactShadow-fV6OaYs1.js","assets/ContactShadow-oweWinmR.css","assets/engineWorklet-CuJLegug.js","assets/index-DqBmXfQm.js","assets/kart-B8r3P0-i.js","assets/kart-vuAQKQWS.css","audio/engine.mp3","audio/garage.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss-full.webp","brand/boss.webp","brand/crew-full.webp","brand/engineer-full.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","kart.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "9cc67060e2e3";
+const FILES = ["assets/ContactShadow-BItlyWoa.js","assets/ContactShadow-oweWinmR.css","assets/engineWorklet-CuJLegug.js","assets/index-CWDVmFT_.js","audio/engine.mp3","audio/garage.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss-full.webp","brand/boss.webp","brand/crew-full.webp","brand/engineer-full.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+/** What only the kart needs: fetched on the first visit to it, so the other game does not wait for it. */
+const KART = ["assets/kart-C-4uGTfD.js","assets/kart-vuAQKQWS.css","kart.html","models/kid.glb"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
@@ -36,11 +38,21 @@ async function networkFirst(request, fallback) {
   }
 }
 
+/** Fetches the files of the kart that are not here yet. */
+async function keepKart() {
+  const cache = await caches.open(CACHE);
+  for (const file of KART) if (!(await cache.match(file, ANY))) await cache.add(new Request(file, { cache: 'no-cache' })).catch(() => undefined);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
-  if (request.mode === 'navigate') event.respondWith(networkFirst(request, url.pathname.endsWith('/kart.html') ? 'kart.html' : 'index.html'));
+  if (request.mode === 'navigate') {
+    const kart = url.pathname.endsWith('/kart.html');
+    event.respondWith(networkFirst(request, kart ? 'kart.html' : 'index.html'));
+    if (kart) event.waitUntil(keepKart());
+  }
   // Names in assets/ hold a hash of the content, so a copy is never out of date.
   else if (url.pathname.includes('/assets/')) event.respondWith(caches.match(request, ANY).then((hit) => hit ?? fetch(request)));
   else event.respondWith(networkFirst(request, request));
