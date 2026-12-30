@@ -2,10 +2,10 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "d7977d9e247a";
-const FILES = ["assets/ContactShadow-Uy2jCJnD.js","assets/ContactShadow-bJ34YuWT.css","assets/engineWorklet-CuJLegug.js","assets/index-CfJ3VhUu.js","audio/engine.mp3","audio/garage.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss-full.webp","brand/boss.webp","brand/crew-full.webp","brand/engineer-full.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "caecdd1ee4ec";
+const FILES = ["assets/ContactShadow-CLKi_J24.js","assets/ContactShadow-bJ34YuWT.css","assets/engineWorklet-CuJLegug.js","assets/index-CnVpeMjn.js","audio/engine.mp3","audio/garage.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss-full.webp","brand/boss.webp","brand/crew-full.webp","brand/engineer-full.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 /** What only the kart needs: fetched on the first visit to it, so the other game does not wait for it. */
-const KART = ["assets/kart-CLicqJmc.js","assets/kart-CaCZZqvT.css","audio/kart.mp3","kart.html","models/kid.glb","models/miner.glb"];
+const KART = ["assets/kart-CaCZZqvT.css","assets/kart-DuUJoUTY.js","audio/kart.mp3","kart.html","models/kid.glb","models/miner.glb"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
