@@ -52,7 +52,7 @@ import { KartShade } from './KartShade.ts';
 import { speckle } from './Sweep.ts';
 
 const SAVE = 'spabrace.kart.v4';
-const GHOST = 'spabrace.kart.ghost.v9';
+const GHOST = 'spabrace.kart.ghost.v11';
 /** Settings and coins of the shorter tracks, whose best lap means nothing here. */
 const BEFORE = ['spabrace.kart.v2', 'spabrace.kart.v3'] as const;
 /** Of the shorter tracks and of the face from a photo: no longer of use. */
@@ -219,6 +219,8 @@ class KartGame {
   private goLamp = 0;
   private stuck = 0;
   /** The last stone that was felt. */
+  private beyond = false;
+  private joint = 0;
   private stone = 0;
   private inPort = false;
   private bridging = 0;
@@ -750,6 +752,8 @@ class KartGame {
     // Models come in while the menu is up already.
     if (this.warmth.done && this.pictures++ % 90 === 0) this.warmth.look();
     this.warmth.step(!this.film.enabled);
+    this.zones.portal.paint(this.engine.renderer, scene, camera, me.place.s, this.film.enabled);
+    this.film.flash *= 0.94;
     this.film.render(scene, camera, Math.min(1, rush), zone === 'disco' ? 0.4 : BLOOM.strength, this.light.warm);
   }
 
@@ -858,10 +862,27 @@ class KartGame {
     this.scenery(me);
   }
 
+  /** Through the painting at the end of Brussels: the picture is pulled wide and light for a moment, and then one is at the fair. */
+  private framed(s: number): void {
+    const beyond = this.track.within([this.track.portal, this.track.portal + 60], s);
+    if (beyond && !this.beyond && !this.fresh) {
+      this.film.flash = 1;
+      this.engine.camera.fov += 13;
+      this.engine.camera.updateProjectionMatrix();
+      if (!this.show) {
+        this.floep();
+        this.phone.tick('gear');
+        this.hud.say('Into the painting!', 1.8);
+      }
+    }
+    this.beyond = beyond;
+  }
+
   /** Through the throat of the child into the other world, and out of it again by the doughnut. */
   private cross(dt: number, s: number): void {
     const { dream, engine } = this;
     if (this.fresh) dream.snap(s);
+    this.framed(s);
     const news = dream.update(dt, s, engine.camera.position);
     this.light.dream = this.zones.dream = dream.inside;
     if (news === 'none') return;
@@ -945,7 +966,7 @@ class KartGame {
   private curtains(dt: number, me: Kart): void {
     const { track } = this;
     const { lace } = this.zones;
-    lace.update(dt, this.race.karts, this.race.field, track.within([track.port - 30, track.frites], me.place.s));
+    lace.update(dt, this.race.karts, this.race.field, track.within([track.port - 30, track.portal + 45], me.place.s));
     if (lace.torn <= 0) return;
     if (!this.show) {
       this.audio.cloth(lace.torn);
@@ -973,11 +994,15 @@ class KartGame {
     scene.rain = shower;
     this.film.wet = Math.max(this.film.wet - dt * (this.film.wet > 0.3 ? 0.2 : 0.4), shower, Math.min(this.splash, this.film.wet + dt * 2.4));
     this.film.time = (this.film.time + dt) % 600;
-    scene.around = zone === 'outside' || zone === 'wood' || zone === 'harbour' || zone === 'ring' || zone === 'golden' || zone === 'sweet' || zone === 'dusk' ? 1 : 0;
+    scene.around = zone === 'outside' || zone === 'wood' || zone === 'harbour' || zone === 'ring' || zone === 'golden' || zone === 'fair' || zone === 'sweet' || zone === 'dusk' ? 1 : 0;
     // The bells ring from the hill before the gate until Brussels.
     const { port, square } = this.track;
-    const bells = Math.hypot(me.x - BELFRY.x, me.z - BELFRY.z) / 46;
+    const bells = Math.hypot(me.x - BELFRY.x, me.z - BELFRY.z) / 62;
     scene.bells = this.track.within([port - 95, square[1]], me.place.s) ? 1 / (1 + bells * bells) : 0;
+    // Every joint in the planks knocks twice, once for each axle.
+    const joint = Math.floor(me.progress / 2.3);
+    if (joint !== this.joint && !this.show && !me.airborne && surface(this.track, me.place.s) === 'timber') this.audio.plank(me.speed, me.load);
+    this.joint = joint;
     let near = Infinity;
     for (let i = 1; i < field; i++) {
       const k = karts[i]!;
@@ -1020,7 +1045,7 @@ class KartGame {
   private wonder(s: number): number {
     const { track } = this;
     let most = 0;
-    for (const at of [track.gate, track.crane, track.arch, track.port, track.belfry[0] - 34, track.belfry[0] - 8, track.belfry[0] + 14, track.pis + FOUNTAIN.past]) {
+    for (const at of [track.gate, track.crane, track.arch, track.port, track.belfry[0] - 62, track.belfry[0] - 34, track.belfry[0] - 8, track.belfry[0] + 14, track.pis + FOUNTAIN.past, track.portal - 27, track.portal]) {
       const ahead = track.between(s, at);
       most = Math.max(most, MathUtils.smoothstep(-ahead, -62, -26) * MathUtils.smoothstep(ahead, -7, 5));
     }
