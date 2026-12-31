@@ -1,6 +1,7 @@
 import '../ui/style.css';
 import './kart.css';
-import { BackSide, BoxGeometry, Color, MathUtils, Matrix4, Mesh, Scene, ShaderMaterial, Vector3, type WebGLRenderTarget } from 'three';
+import { BackSide, BoxGeometry, Color, MathUtils, Matrix4, Mesh, PointLight, Scene, ShaderMaterial, Vector3, type WebGLRenderTarget } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AudioEngine } from '../audio/AudioEngine.ts';
 import { isLiveryId, LIVERIES, LIVERY_IDS, type LiveryId } from '../cars/Liveries.ts';
 import type { SteerMode } from '../controls/InputManager.ts';
@@ -13,7 +14,7 @@ import { formatTime } from '../physics/LapTiming.ts';
 import { SkyLight } from '../shaders/SkyLight.ts';
 import { Sheet } from '../ui/Sheet.ts';
 import { GhostLap, GhostRecorder } from './GhostLap.ts';
-import { KartBlur } from './KartBlur.ts';
+import { BLOOM, KartFilm } from './KartFilm.ts';
 import { COINS, KartCoins } from './KartCoins.ts';
 import { KartHarbour } from './KartHarbour.ts';
 import { Roadside } from './Roadside.ts';
@@ -27,7 +28,7 @@ import { KartHud } from './KartHud.ts';
 import { KartLight } from './KartLight.ts';
 import { COBBLES_CREDIT, KartCobbles } from './KartCobbles.ts';
 import { KartPranks } from './KartPranks.ts';
-import { roughness } from './KartRough.ts';
+import { roughness, surface } from './KartRough.ts';
 import { SERVING_CREDIT } from './KartServing.ts';
 import { loadSculpture } from './KartKid.ts';
 import { KartMine } from './KartMine.ts';
@@ -148,6 +149,19 @@ function lightFrom(renderer: Engine['renderer'], body: string): WebGLRenderTarge
   return target;
 }
 
+/** A soft room with windows, lit as warm as the evening: gives bronze, brass and wet stone something to mirror. */
+function roomLight(renderer: Engine['renderer']): WebGLRenderTarget {
+  const room = new RoomEnvironment();
+  room.traverse((o) => {
+    if (o instanceof PointLight) o.color.set(0xffd2a1);
+  });
+  const filter = new SkyLight(renderer);
+  const target = filter.fromScene(room, 0.04);
+  filter.dispose();
+  room.dispose();
+  return target;
+}
+
 class KartGame {
   readonly race: KartRace;
   readonly engine: Engine;
@@ -171,7 +185,7 @@ class KartGame {
   private readonly zones: KartZones;
   private readonly fish: KartFish;
   private readonly coins: KartCoins;
-  private readonly blur: KartBlur;
+  private readonly film: KartFilm;
   /** 1 while it is night outside. */
   private readonly night: { readonly value: number };
   /** Sends things to the graphics chip long before they come into view. */
@@ -182,6 +196,7 @@ class KartGame {
   /** What shines reflects the lamps of the hall, and in Waffletown a low sun. */
   private lamps!: WebGLRenderTarget;
   private golden!: WebGLRenderTarget;
+  private room: WebGLRenderTarget | null = null;
   private sheet: Sheet | null = null;
   private menu: HTMLElement | null = null;
   /** The best whole lap, from line to line. */
@@ -196,6 +211,8 @@ class KartGame {
   private stuck = 0;
   /** The last stone that was felt. */
   private stone = 0;
+  private inPort = false;
+  private bridging = 0;
   private pushed = 0;
   private round = false;
   private sweet = false;
@@ -260,9 +277,9 @@ class KartGame {
     this.mine = new KartMine(this.track, grain);
     void loadSculpture('miner').then((model) => model && this.mine.man(model, this.hall.time));
     const shade = new KartShade();
-    const harbour = new KartHarbour(new Roadside(this.track));
+    const harbour = new KartHarbour(new Roadside(this.track), this.race.quay);
     const cobbles = new KartCobbles();
-    this.hall = new KartHall(this.track, grain, { shine: (way, beside) => harbour.shine(way, this.mine.shine(way, beside), beside) }, shade, cobbles);
+    this.hall = new KartHall(this.track, grain, { shine: (way, beside) => harbour.shine(way, this.mine.shine(way, beside), beside) }, shade, cobbles, this.race.quay);
     this.disco = new KartDisco(this.track, this.hall.time);
     this.outside = new KartOutside(this.track, grain);
     this.zones = new KartZones(this.track, grain, this.hall.time, shade, cobbles, this.race.pranks, harbour);
@@ -271,16 +288,16 @@ class KartGame {
     this.fish = new KartFish(this.track, this.hall.time);
     this.coins = new KartCoins(this.track, this.hall.time);
     this.coins.onCoin = (count) => this.coin(count);
-    this.blur = new KartBlur(renderer, 4);
+    this.film = new KartFilm(renderer, scene, camera, 4);
     this.warmth = new KartWarmth(renderer, scene, 4);
-    this.blur.enabled = this.saved.blur;
+    this.film.enabled = this.saved.blur;
     this.field = new KartField(this.drivers, shared.preset.crowdDensity > 0.7);
     this.field.apart = (s) => this.dream.holds(s) !== this.dream.inside;
     this.ghost = new KartGhost(this.track);
     this.best = GhostLap.parse(this.stored(GHOST));
-    this.shine();
     scene.environmentIntensity = 0.95;
     this.light = new KartLight(scene, this.track, shared.preset.shadowMapSize, this.mine.light, harbour);
+    this.shine();
     this.night = harbour.night;
     scene.add(this.hall.group, this.mine.group, this.disco.group, this.outside.group, this.zones.group, this.dream.group, this.dream.veil, this.fish.mesh, this.coins.mesh, this.field.group, this.charms.group, this.fx.group, this.ghost.mesh);
     camera.near = 0.08;
@@ -301,7 +318,10 @@ class KartGame {
     const { renderer, scene } = this.engine;
     this.lamps = lightFrom(renderer, HALL_GLSL);
     this.golden = lightFrom(renderer, GOLDEN_GLSL);
+    this.room?.dispose();
+    this.room = roomLight(renderer);
     scene.environment = this.lamps.texture;
+    this.light.reflect(this.lamps.texture, this.room.texture);
     this.zones.reflect(this.golden.texture);
   }
 
@@ -504,8 +524,8 @@ class KartGame {
       this.controls.gyro.calibrate();
     };
     sheet.onDismiss = go;
-    sheet.checkbox('Soft blur', this.saved.blur, (on) => {
-      this.blur.enabled = this.saved.blur = on;
+    sheet.checkbox('Film look', this.saved.blur, (on) => {
+      this.film.enabled = this.saved.blur = on;
       this.save();
     });
     if (this.phone.canVibrate) sheet.checkbox('Vibration', this.phone.vibration, (on) => (this.phone.vibration = on));
@@ -678,8 +698,8 @@ class KartGame {
     const { zone } = this.light;
     // Models come in while the menu is up already.
     if (this.warmth.done && this.pictures++ % 90 === 0) this.warmth.look();
-    this.warmth.step(!this.blur.enabled);
-    this.blur.render(scene, camera, Math.min(1, rush), zone === 'disco' ? 0.75 : zone === 'dream' ? 0.5 : zone === 'mine' || zone === 'harbour' ? 0.6 : 0.28);
+    this.warmth.step(!this.film.enabled);
+    this.film.render(scene, camera, Math.min(1, rush), zone === 'disco' ? 0.4 : BLOOM.strength, this.light.warm);
   }
 
   private keepBest(): boolean {
@@ -741,10 +761,11 @@ class KartGame {
     }
     this.pushed = me.boost;
     // Every few stones one that sticks out.
-    if (!me.airborne && me.speed > 5 && Math.floor(me.progress / 2.6) !== this.stone) {
-      this.stone = Math.floor(me.progress / 2.6);
-      if (roughness(this.track, me.place.s) > 0.5) this.phone.tick('kerb');
-    }
+    const ground = me.airborne || me.speed < 5 ? null : surface(this.track, me.place.s);
+    // The bars of the bridge come quickest, the joints of the planks slowest.
+    const stone = ground && Math.floor(me.progress / { setts: 2.6, timber: 3.6, grate: 1.4 }[ground]);
+    if (stone !== null && stone !== this.stone) this.phone.tick('kerb');
+    if (stone !== null) this.stone = stone;
     if (me.looping && !this.round) this.hud.say('Looping!', 1.6);
     this.round = me.looping;
     const sweet = this.track.within(this.track.waffles, me.place.s);
@@ -762,7 +783,7 @@ class KartGame {
     const helmet = this.saved.camera === 'helmet' && !watched;
     field.update(dt, alpha, race.karts, race.field, helmet, this.eye);
     const frame = field.frames[0]!;
-    fx.update(dt, me, frame, this.track.within(this.track.waffles, me.place.s) ? 'pearls' : this.track.within(this.track.town, me.place.s) ? 'chips' : 'bubbles');
+    fx.update(dt, me, frame, this.track.within(this.track.waffles, me.place.s) ? 'pearls' : this.track.within(this.track.town, me.place.s) ? 'chips' : 'bubbles', surface(this.track, me.place.s));
     this.charms.update(dt, race.karts, field.frames, race.field);
     this.haunt();
     hall.update(dt);
@@ -826,6 +847,39 @@ class KartGame {
     }
   }
 
+  /** A ship greets whoever comes into the port, and a bell warns when the bridge ahead goes up. */
+  private port(): void {
+    const { track } = this;
+    const { s } = this.race.karts[0]!.place;
+    const inside = track.within([track.yard[0] - 8, track.yard[1]], s);
+    if (inside && !this.inPort) this.chord([[92, 0, 1.5], [116, 0.05, 1.45]], 'sawtooth', 340, 0.05);
+    this.inPort = inside;
+    const { moving } = track.bridge;
+    const ahead = track.between(s, track.bridge.from);
+    if (moving === 1 && this.bridging !== 1 && ahead > 0 && ahead < 90) this.chord([0, 0.32, 0.64].flatMap((t) => [[1180, t, 0.5], [2790, t, 0.22]] as const), 'sine', 6000, 0.05);
+    this.bridging = moving;
+  }
+
+  /** Notes of `[Hz, begin, length]` that swell and die away. */
+  private chord(notes: readonly (readonly [number, number, number])[], type: OscillatorType, dull: number, loud: number): void {
+    const out = this.audio.output;
+    if (out?.context.state !== 'running') return;
+    const { context, node } = out;
+    for (const [pitch, start, long] of notes) {
+      const t = context.currentTime + start;
+      const tone = new OscillatorNode(context, { type, frequency: pitch });
+      const soft = new BiquadFilterNode(context, { type: 'lowpass', frequency: dull });
+      const gain = new GainNode(context, { gain: 0 });
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(loud, t + Math.min(0.12, long * 0.05));
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
+      tone.connect(soft).connect(gain).connect(node);
+      tone.start(t);
+      tone.stop(t + long + 0.02);
+      tone.onended = () => { gain.disconnect(); };
+    }
+  }
+
   /** What the screen above the line shows. */
   private board(): void {
     const { race, hall } = this;
@@ -835,6 +889,7 @@ class KartGame {
   }
 
   private sound(dt: number): void {
+    if (!this.show) this.port();
     const { scene } = this.audio;
     const { karts, field } = this.race;
     const me = karts[0]!;
@@ -843,14 +898,14 @@ class KartGame {
     scene.rpm = revs(me.speed) + (me.airborne ? 900 : 0) + (me.boost > 0 ? 500 : 0) + (this.race.phase === 'grid' ? 1500 * this.controls.state.throttle : 0);
     scene.load = this.race.phase === 'grid' ? this.controls.state.throttle * 0.5 : me.boost > 0 ? 1 : me.throttle;
     scene.speed = me.speed;
-    scene.slip = me.airborne ? 0 : me.sliding !== 0 ? 0.58 : MathUtils.clamp(Math.abs(me.steer) * 1.1 - 0.75, 0, 0.35) + (me.brake > 0.6 ? 0.3 : 0);
+    scene.slip = me.airborne ? 0 : me.screech * (me.sliding !== 0 ? 0.9 : 0.74);
     const { zone } = this.light;
     scene.cobbles = me.airborne ? 0 : roughness(this.track, me.place.s);
     // The shower in Brussels drums on the helmet, and leaves drops that take a while to run off.
     const shower = KartPranks.shower(this.track, me.place.s);
     scene.rain = shower;
-    this.blur.wet = Math.max(this.blur.wet - dt * 0.42, shower);
-    this.blur.time = (this.blur.time + dt) % 600;
+    this.film.wet = Math.max(this.film.wet - dt * 0.42, shower);
+    this.film.time = (this.film.time + dt) % 600;
     scene.around = zone === 'outside' || zone === 'wood' || zone === 'harbour' || zone === 'ring' || zone === 'golden' || zone === 'sweet' || zone === 'dusk' ? 1 : 0;
     let near = Infinity;
     for (let i = 1; i < field; i++) {
