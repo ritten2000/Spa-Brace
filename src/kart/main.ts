@@ -3,6 +3,7 @@ import './kart.css';
 import { BackSide, BoxGeometry, Color, MathUtils, Matrix4, Mesh, PointLight, Scene, ShaderMaterial, Vector3, type WebGLRenderTarget } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AudioEngine } from '../audio/AudioEngine.ts';
+import { kartRevs } from '../audio/KartMotor.ts';
 import { unlockAudio } from '../audio/Unlock.ts';
 import { SoundButton } from '../ui/SoundButton.ts';
 import { isLiveryId, LIVERIES, LIVERY_IDS, type LiveryId } from '../cars/Liveries.ts';
@@ -30,7 +31,7 @@ import { KartHall } from './KartHall.ts';
 import { KartHud } from './KartHud.ts';
 import { KartLight } from './KartLight.ts';
 import { COBBLES_CREDIT, KartCobbles } from './KartCobbles.ts';
-import { KartPranks } from './KartPranks.ts';
+import { FOUNTAIN, KartPranks } from './KartPranks.ts';
 import { roughness, surface } from './KartRough.ts';
 import { SERVING_CREDIT } from './KartServing.ts';
 import { loadSculpture } from './KartKid.ts';
@@ -40,9 +41,10 @@ import { KartFish } from './KartFish.ts';
 import { KartField, type KartDriver } from './KartModel.ts';
 import { KartOutside } from './KartOutside.ts';
 import { PACE, type Pace } from './KartPilot.ts';
+import type { Kart } from './Kart.ts';
 import { FIELD, KART_LAPS, KartRace, type KartEvent } from './KartRace.ts';
 import type { ScreenRow } from './KartScreen.ts';
-import { KartTrack } from './KartTrack.ts';
+import { BELFRY, KartTrack } from './KartTrack.ts';
 import { KartZones } from './KartZones.ts';
 import { KartCharms } from './KartCharms.ts';
 import { GOLDEN_GLSL } from './KartKitchen.ts';
@@ -50,7 +52,7 @@ import { KartShade } from './KartShade.ts';
 import { speckle } from './Sweep.ts';
 
 const SAVE = 'spabrace.kart.v4';
-const GHOST = 'spabrace.kart.ghost.v6';
+const GHOST = 'spabrace.kart.ghost.v7';
 /** Settings and coins of the shorter tracks, whose best lap means nothing here. */
 const BEFORE = ['spabrace.kart.v2', 'spabrace.kart.v3'] as const;
 /** Of the shorter tracks and of the face from a photo: no longer of use. */
@@ -371,6 +373,7 @@ class KartGame {
     this.hall.screen.lamps(0, false);
     this.fx.clear();
     this.spray.clear();
+    this.zones.lace.clear();
     this.coins.restock();
     this.field.settle(this.race.karts);
     this.cut = this.fresh = true;
@@ -518,6 +521,7 @@ class KartGame {
     this.field.settle(this.race.karts);
     this.fx.clear();
     this.spray.clear();
+    this.zones.lace.clear();
     this.cut = this.fresh = true;
     this.stuck = 0;
     this.goLamp = 0;
@@ -836,6 +840,7 @@ class KartGame {
     this.haunt();
     hall.update(dt);
     this.coins.update(dt, me.place.s);
+    this.curtains(dt, me);
     this.goLamp = Math.max(0, this.goLamp - dt);
     if (!this.show) {
       this.board();
@@ -936,14 +941,28 @@ class KartGame {
     else hall.screen.order(`Lap ${Math.min(race.lap, race.rules.laps)} of ${race.rules.laps}`, race.rank().map((i) => this.rows[i]!));
   }
 
+  /** Lace over the road: whoever goes through it hears it whip, and the view trembles. */
+  private curtains(dt: number, me: Kart): void {
+    const { track } = this;
+    const { lace } = this.zones;
+    lace.update(dt, this.race.karts, this.race.field, track.within([track.port - 30, track.frites], me.place.s));
+    if (lace.torn <= 0) return;
+    if (!this.show) {
+      this.audio.cloth(lace.torn);
+      this.phone.tick('dip');
+      this.shake = Math.min(1, this.shake + 0.22);
+    }
+    lace.torn = 0;
+  }
+
   private sound(dt: number): void {
     if (!this.show) this.port();
     const { scene } = this.audio;
     const { karts, field } = this.race;
     const me = karts[0]!;
-    // One gear and a slipping clutch: the revs follow the wheels from a steady tick-over.
-    const revs = (speed: number): number => 4300 + 5200 * Math.min(1.25, speed / 21);
-    scene.rpm = revs(me.speed) + (me.airborne ? 900 : 0) + (me.boost > 0 ? 500 : 0) + (this.race.phase === 'grid' ? 1500 * this.controls.state.throttle : 0);
+    // One gear and a slipping clutch: the revs follow the wheels from a steady tick-over, and never jump.
+    const wanted = kartRevs(me.speed) + (me.airborne ? 350 : 0) + (me.boost > 0 ? 250 : 0) + (this.race.phase === 'grid' ? 1500 * this.controls.state.throttle : 0);
+    scene.rpm += (wanted - scene.rpm) * (1 - Math.exp(-dt * 9));
     scene.load = this.race.phase === 'grid' ? this.controls.state.throttle * 0.5 : me.boost > 0 ? 1 : me.throttle;
     scene.speed = me.speed;
     scene.slip = me.airborne ? 0 : me.screech * (me.sliding !== 0 ? 0.9 : 0.74);
@@ -955,6 +974,10 @@ class KartGame {
     this.film.wet = Math.max(this.film.wet - dt * (this.film.wet > 0.3 ? 0.2 : 0.4), shower, Math.min(this.splash, this.film.wet + dt * 2.4));
     this.film.time = (this.film.time + dt) % 600;
     scene.around = zone === 'outside' || zone === 'wood' || zone === 'harbour' || zone === 'ring' || zone === 'golden' || zone === 'sweet' || zone === 'dusk' ? 1 : 0;
+    // The bells ring from the hill before the gate until Brussels.
+    const { port, square } = this.track;
+    const bells = Math.hypot(me.x - BELFRY.x, me.z - BELFRY.z) / 46;
+    scene.bells = this.track.within([port - 95, square[1]], me.place.s) ? 1 / (1 + bells * bells) : 0;
     let near = Infinity;
     for (let i = 1; i < field; i++) {
       const k = karts[i]!;
@@ -962,7 +985,7 @@ class KartGame {
       if (d >= near) continue;
       near = d;
       scene.rivalSpeed = k.speed;
-      scene.rivalRpm = revs(k.speed) * 0.97;
+      scene.rivalRpm = kartRevs(k.speed) * 0.97;
       scene.rivalSide = MathUtils.clamp((-(k.x - me.x) * Math.cos(me.yaw) + (k.z - me.z) * Math.sin(me.yaw)) / 6, -1, 1);
       scene.rivalClosing = ((me.x - k.x) * (Math.sin(k.course) * k.speed - Math.sin(me.course) * me.speed) + (me.z - k.z) * (Math.cos(k.course) * k.speed - Math.cos(me.course) * me.speed)) / Math.max(d, 0.5);
     }
@@ -997,7 +1020,7 @@ class KartGame {
   private wonder(s: number): number {
     const { track } = this;
     let most = 0;
-    for (const at of [track.gate, track.crane, track.arch, track.port]) {
+    for (const at of [track.gate, track.crane, track.arch, track.port, track.belfry[0] + 16, track.pis + FOUNTAIN.past]) {
       const ahead = track.between(s, at);
       most = Math.max(most, MathUtils.smoothstep(-ahead, -62, -26) * MathUtils.smoothstep(ahead, -7, 5));
     }

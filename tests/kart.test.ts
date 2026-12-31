@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Matrix4 } from 'three';
+import { kartNote, kartRevs } from '../src/audio/KartMotor.ts';
 import { KART_STAMP, KART_TAKE, SKID_TAKE } from '../src/audio/KartTake.ts';
 import { DRIFT, Kart, type KartInput } from '../src/kart/Kart.ts';
 import { lay } from '../src/kart/KartCoins.ts';
@@ -18,7 +19,7 @@ const track = new KartTrack();
 const press = (over: Partial<KartInput>): KartInput => ({ steer: 0, throttle: 0, brake: 0, slide: false, flip: false, ...over });
 
 test('the track goes through the hall, down to the mine and round outside, with room wherever it passes itself', () => {
-  assert.ok(track.length > 3600 && track.length < 4100, `${track.length}`);
+  assert.ok(track.length > 3600 && track.length < 4300, `${track.length}`);
   assert.ok(Math.min(...track.py) < MINE + 0.1 && Math.max(...track.py) > 11.5);
   let crossings = 0;
   for (let i = 0; i < track.count; i++) {
@@ -102,7 +103,7 @@ test('the looping carries every kart round, whatever it does, and puts it back o
 
 test('coins lie on the road and in the jump, and are taken once a lap', () => {
   const coins = lay(track);
-  assert.ok(coins.length > 300 && coins.length < 400, `${coins.length}`);
+  assert.ok(coins.length > 300 && coins.length < 430, `${coins.length}`);
   for (const c of coins) assert.ok(Math.abs(c.lat) < HALF_WIDTH - 1 && track.wrap(c.s) === c.s);
 });
 
@@ -120,7 +121,7 @@ test('a kart stays on its own floor of the crossing', () => {
     assert.ok(kart.y >= floor - 0.05 && (kart.y < kart.spot.y + 3 || track.within([track.air[0], track.air[1] + 20], kart.place.s) || kart.airborne || kart.looping));
     before = kart.place.s;
   }
-  assert.ok(race.best < 215, `${race.best}`);
+  assert.ok(race.best < 229, `${race.best}`);
 });
 
 test('a slide earns a push, and a short one does not', () => {
@@ -154,8 +155,8 @@ test('a player who only holds the throttle and steers late still gets round', ()
     race.karts[0]!.bump = 0;
   }
   assert.equal(race.phase, 'done');
-  // About 397 s for the road itself; chips, sauce and water in the cities may cost a few seconds more.
-  assert.ok(race.best < 410, `lap ${race.best}, ${blows} blows`);
+  // About 412 s for the road itself; chips, sauce and water in the cities may cost a few seconds more.
+  assert.ok(race.best < 428, `lap ${race.best}, ${blows} blows`);
 });
 
 test('every pace finishes with six results in order, and the quick ones are quicker', () => {
@@ -195,7 +196,7 @@ test('with the driving help a thumb on full throttle that steers for the middle 
     assert.ok(kart.bump < 1 || t - thrown < 1, `into the barrier at ${kart.place.s}`);
     kart.bump = 0;
   }
-  assert.ok(race.best < 225, `${race.best}`);
+  assert.ok(race.best < 240, `${race.best}`);
 });
 
 test('braking on the way into a corner is just braking; a tap in the corner is a slide', () => {
@@ -271,4 +272,15 @@ test('the places of the sounds belong to the recording that goes with them, and 
     end = tail + length - (to - start);
   }
   assert.ok(end < seconds, `${end} of ${seconds}`);
+});
+
+test('the engine sounds like the recording at every speed, also down the shaft', () => {
+  let last = 0;
+  for (let v = 0; v <= 32; v += 0.5) {
+    const note = kartNote(kartRevs(v) + 350 + 250);
+    assert.ok(note >= last, `lower at ${v} m/s`);
+    assert.ok(note / KART_TAKE.full[2] < 1.12, `${note / KART_TAKE.full[2]} times as fast at ${v} m/s`);
+    if (v >= 19) assert.ok(kartNote(kartRevs(v)) / kartNote(kartRevs(19)) < 1.09, 'no howl above full speed');
+    last = note;
+  }
 });
