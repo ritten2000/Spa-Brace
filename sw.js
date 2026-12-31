@@ -2,10 +2,10 @@
  * Offline copy of the game. With a connection the page itself always comes from the network, so an update shows at once.
  * The build fills in the version and the file list, see vite.config.ts.
  */
-const VERSION = "9640bc07b4c4";
-const FILES = ["assets/UnrealBloomPass-CaaaeHhc.js","assets/UnrealBloomPass-DCcl4fUE.css","assets/engineWorklet-CuJLegug.js","assets/index-DX1TmWDc.js","audio/engine.mp3","audio/garage.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss-full.webp","brand/boss.webp","brand/crew-full.webp","brand/engineer-full.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
+const VERSION = "abe4617198fd";
+const FILES = ["assets/UnrealBloomPass-DCcl4fUE.css","assets/UnrealBloomPass-f-NEWuPD.js","assets/engineWorklet-CuJLegug.js","assets/index-8jOFe2fl.js","audio/engine.mp3","audio/garage.mp3","audio/radio.mp3","audio/shifts.wav","boards/art.webp","boards/decals.webp","brand/boss-full.webp","brand/boss.webp","brand/crew-full.webp","brand/engineer-full.webp","brand/engineer.webp","brand/icon-192.png","brand/icon-maskable.png","brand/icon.png","brand/logo.webp","brand/strip.webp","index.html","manifest.webmanifest","models/f1_car_base.glb","version.json"];
 /** What only the kart needs: fetched on the first visit to it, so the other game does not wait for it. */
-const KART = ["assets/kart-B2rvISxo.css","assets/kart-Dd-Gwa4i.js","audio/kart.mp3","kart.html","models/frietkot.glb","models/havenkraan.glb","models/havenpoort.glb","models/kid.glb","models/manneke.glb","models/miner.glb","models/waffles.glb","textures/kasseien-height.webp","textures/kasseien.webp","textures/manneke.webp"];
+const KART = ["assets/kart-B1q2EGtK.js","assets/kart-B2rvISxo.css","audio/kart.mp3","kart.html","models/bruggehuizen.glb","models/bruggepoort.glb","models/frietkot.glb","models/havenboog.glb","models/havenkraan.glb","models/havenpoort.glb","models/kid.glb","models/manneke.glb","models/miner.glb","models/waffles.glb","textures/kasseien-height.webp","textures/kasseien.webp","textures/manneke.webp"];
 const PREFIX = 'spabrace:';
 const CACHE = PREFIX + VERSION;
 /** Longest wait for a slow network, ms, before the copy is used. */
