@@ -37,6 +37,7 @@ import { KartHud } from './KartHud.ts';
 import { KartLight } from './KartLight.ts';
 import { COBBLES_CREDIT, KartCobbles } from './KartCobbles.ts';
 import { FOUNTAIN, KartPranks } from './KartPranks.ts';
+import { JOINT, KartGround } from './KartGround.ts';
 import { roughness, surface } from './KartRough.ts';
 import { SERVING_CREDIT } from './KartServing.ts';
 import { loadSculpture } from './KartKid.ts';
@@ -56,10 +57,10 @@ import { GOLDEN_GLSL } from './KartKitchen.ts';
 import { KartShade } from './KartShade.ts';
 import { speckle } from './Sweep.ts';
 
-const SAVE = 'spabrace.kart.v4';
-const GHOST = 'spabrace.kart.ghost.v13';
+const SAVE = 'spabrace.kart.v5';
+const GHOST = 'spabrace.kart.ghost.v14';
 /** Settings and coins of the shorter tracks, whose best lap means nothing here. */
-const BEFORE = ['spabrace.kart.v2', 'spabrace.kart.v3'] as const;
+const BEFORE = ['spabrace.kart.v2', 'spabrace.kart.v3', 'spabrace.kart.v4'] as const;
 /** Of the shorter tracks and of the face from a photo: no longer of use. */
 const OLD = ['spabrace.kart.v1', 'spabrace.kart.ghost.v1', 'spabrace.kart.ghost.v2', 'spabrace.kart.ghost.v3', 'spabrace.kart.ghost.v4', 'spabrace.kart.face.v1'];
 /** Settings of the big game that also count here. */
@@ -120,7 +121,7 @@ function readShared(): Shared {
 
 function readSaved(): Saved {
   const now = read(SAVE);
-  const p = Object.keys(now).length > 0 ? now : { ...read(BEFORE[0]), ...read(BEFORE[1]), best: null, laps: 1 };
+  const p = Object.keys(now).length > 0 ? now : { ...read(BEFORE[0]), ...read(BEFORE[1]), ...read(BEFORE[2]), best: null, laps: 1 };
   return {
     laps: KART_LAPS.some((n) => n === p.laps) ? (p.laps as number) : 1,
     pace: typeof p.pace === 'string' && p.pace in PACE ? (p.pace as Pace) : 'easy',
@@ -186,6 +187,7 @@ class KartGame {
   private readonly fx = new KartFx();
   private readonly grit = new KartGrit();
   private readonly feel = new KartFeel();
+  private readonly ground = new KartGround();
   private tuning: KartTuning | null = null;
   /** Looking round on foot, with the race standing still. */
   private walk: KartWalk | null = null;
@@ -409,7 +411,7 @@ class KartGame {
     const title = document.createElement('h1');
     title.innerHTML = '<small>SPA</small>Barikart';
     const intro = document.createElement('p');
-    intro.textContent = this.saved.best === null ? 'Through the disco, down the coal mine, out through the roof, sideways over a lake, past Bruges, Brussels and Waffletown, and once round the looping.' : `Your best lap: ${formatTime(this.saved.best)}, ${this.saved.coins} coins, ${this.saved.flips} backflip${this.saved.flips === 1 ? '' : 's'}`;
+    intro.textContent = this.saved.best === null ? 'Through the disco, down the coal mine, out through the roof, sideways over a lake, over the BMX track, past Bruges, Brussels and Waffletown, and once round the looping.' : `Your best lap: ${formatTime(this.saved.best)}, ${this.saved.coins} coins, ${this.saved.flips} backflip${this.saved.flips === 1 ? '' : 's'}`;
     const row = (label: string, options: readonly (readonly [string, string])[], value: string, choose: (id: string) => void): HTMLElement => {
       const box = document.createElement('div');
       box.className = 'steering';
@@ -838,6 +840,7 @@ class KartGame {
       this.audio.impact(me.landing * 0.6);
       this.phone.tick('dip');
       this.shake = Math.min(1, this.shake + me.landing * 0.07);
+      this.ground.land(me.landing);
     }
     if (me.sprung) {
       me.sprung = false;
@@ -889,6 +892,7 @@ class KartGame {
     const frame = field.frames[0]!;
     fx.update(dt, me, frame, this.track.within(this.track.waffles, me.place.s) ? 'pearls' : this.track.within(this.track.town, me.place.s) ? 'chips' : 'bubbles', surface(this.track, me.place.s));
     this.feel.update(dt, me, this.cut);
+    this.ground.update(dt, me, this.cut);
     this.scuff(dt, me, frame);
     this.splash = this.spray.update(dt, this.race.karts, this.field.frames, this.race.field, this.light.zone === 'harbour' ? 0.5 : 0.85);
     this.charms.update(dt, race.karts, field.frames, race.field);
@@ -1037,7 +1041,7 @@ class KartGame {
   private scuff(dt: number, me: Kart, frame: Matrix4): void {
     const { zone } = this.light;
     const { track } = this;
-    const ground: Dust | null = zone === 'mine' ? 'coal' : zone === 'wood' ? 'earth' : zone === 'sweet' ? 'sugar' : zone === 'ice' || me.spray > 0 || surface(track, me.place.s) === 'timber' || surface(track, me.place.s) === 'grate' ? null : 'plain';
+    const ground: Dust | null = zone === 'mine' ? 'coal' : zone === 'wood' || this.track.within(this.track.clay, me.place.s) ? 'earth' : zone === 'sweet' ? 'sugar' : zone === 'ice' || me.spray > 0 || surface(track, me.place.s) === 'timber' || surface(track, me.place.s) === 'grate' ? null : 'plain';
     const dark = zone === 'mine' || zone === 'disco' || zone === 'harbour' ? 0.3 : zone === 'hall' || zone === 'dusk' || zone === 'arcade' ? 0.65 : 1;
     this.grit.update(dt, me, frame, ground, this.feel.kerb, this.scrape, dark);
     this.scrape = 0;
@@ -1123,7 +1127,7 @@ class KartGame {
     const bells = Math.hypot(me.x - BELFRY.x, me.z - BELFRY.z) / 62;
     scene.bells = this.track.within([port - 95, square[1]], me.place.s) ? 1 / (1 + bells * bells) : 0;
     // Every joint in the planks knocks twice, once for each axle.
-    const joint = Math.floor(me.progress / 2.3);
+    const joint = Math.floor(me.progress / JOINT);
     if (joint !== this.joint && !this.show && !me.airborne && surface(this.track, me.place.s) === 'timber') this.audio.plank(me.speed, me.load);
     this.joint = joint;
     let near = Infinity;
@@ -1156,9 +1160,13 @@ class KartGame {
     camera.position.copy(eye);
     const shake = this.shake + this.feel.shake * this.driven;
     camera.position.y += shake * 0.07 * Math.sin(t * 71);
+    const { ground } = this;
+    const felt = FEEL.ground * this.driven;
+    camera.position.addScaledVector(camera.up, ground.heave * felt);
     camera.lookAt(aim);
+    camera.rotateX(ground.nod * felt);
     camera.rotateX(shake * 0.006 * Math.sin(t * 61 + 1));
-    camera.rotateZ(shake * 0.02 * Math.sin(t * 53) - this.feel.roll * this.driven);
+    camera.rotateZ(shake * 0.02 * Math.sin(t * 53) - this.feel.roll * this.driven + ground.lean * felt);
     // A narrow, upright screen needs a wider look to show the same track.
     const wide = fov + 24 * MathUtils.clamp(1.2 - camera.aspect, 0, 0.8);
     if (Math.abs(camera.fov - wide) < 0.02) return;
